@@ -2584,6 +2584,81 @@
     </div>
   </div>
 
+  <!-- Quick Payment Pop-up Modal (Opens automatically on Search Select or Barcode Scan) -->
+  <div id="quick-payment-modal" class="no-print hidden fixed inset-0 bg-slate-900/70 flex items-center justify-center p-2.5 sm:p-4" style="z-index: 65; backdrop-filter: blur(5px);">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-4 space-y-3" style="max-height: 92vh; overflow-y: auto; border-top: 4px solid #059669;">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-2 gap-2">
+        <div>
+          <h3 id="qp-name" class="text-base font-extrabold text-slate-900">வாடிக்கையாளர்</h3>
+          <div class="text-xs font-mono font-bold text-slate-600 mt-0.5">
+            <span id="qp-stb">STB</span>
+            <span id="qp-area" class="ml-2 font-sans text-emerald-700"></span>
+          </div>
+        </div>
+        <button type="button" onclick="closeQuickPaymentModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div id="qp-alert-banner" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold bg-rose-50 border border-rose-300 text-rose-800"></div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label for="qp-total" class="block text-[11px] font-bold text-slate-700 mb-1">மொத்த தொகை (Total ₹)</label>
+          <input id="qp-total" type="number" min="0" step="1" oninput="syncQuickPaymentCalc()"
+            class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="qp-paid" class="block text-[11px] font-bold text-slate-700 mb-1">கட்டிய தொகை (Paid ₹)</label>
+          <input id="qp-paid" type="number" min="0" step="1" oninput="syncQuickPaymentCalc()"
+            class="w-full rounded-lg border border-emerald-400 px-2.5 py-2 text-sm font-extrabold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="setQuickModalPayAmt(200)" class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer">₹200</button>
+        <button type="button" onclick="setQuickModalPayAmt(230)" class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer">₹230</button>
+        <button type="button" onclick="setQuickModalPayAmt(250)" class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer">₹250</button>
+        <button type="button" onclick="setQuickModalPayAmt(300)" class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer">₹300</button>
+        <button type="button" onclick="setQuickModalPayFull()" class="px-2.5 py-1 rounded-md bg-slate-800 text-white text-xs font-bold cursor-pointer">✓ Full Pay</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label for="qp-date" class="block text-[11px] font-bold text-slate-700 mb-1">தேதி (Date)</label>
+          <input id="qp-date" type="date" oninput="syncQuickPaymentCalc()"
+            class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="qp-balance" class="block text-[11px] font-bold text-slate-700 mb-1">மீதி பாக்கி (Balance ₹)</label>
+          <input id="qp-balance" type="number" min="0" step="1" oninput="syncQuickPaymentFieldsToMain()"
+            class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-bold text-rose-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+      <div id="qp-advance-badge" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1"></div>
+
+      <div class="grid grid-cols-1 gap-2 pt-1">
+        <button type="button" onclick="confirmQuickPaymentSave()"
+          class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md cursor-pointer">
+          💳 Payment சேமி &amp; கையொப்பம் (Card)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-200">
+        <button type="button" onclick="closeQuickPaymentModal(); printViaThermer('receipt');"
+          class="py-2 px-2 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer">
+          🖨️ Thermer
+        </button>
+        <button type="button" onclick="closeQuickPaymentModal(); openYearlyCardPopup(document.getElementById('inp-stb').value.trim(), document.getElementById('qp-date').value);"
+          class="py-2 px-2 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold cursor-pointer">
+          🪪 Card
+        </button>
+        <button type="button" onclick="closeQuickPaymentModal()"
+          class="py-2 px-2 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">
+          மூடு (Close)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Yearly Card Pop-up Modal (Opens on top of Paid list or Customers Payment with built-in Signature Pad) -->
   <div id="yearly-card-modal" class="no-print hidden fixed inset-0 bg-slate-900/75 flex items-center justify-center p-2.5 sm:p-4" style="z-index: 75; backdrop-filter: blur(6px);">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-3.5 sm:p-4 space-y-2.5" style="max-height: 94vh; display: flex; flex-direction: column; border-top: 4px solid #15803d;">
@@ -5498,12 +5573,93 @@
       box.classList.remove('hidden');
     }
 
+    function openQuickPaymentModal(stb) {
+      const c = customers.find(x => x.stb.toUpperCase() === String(stb || '').trim().toUpperCase());
+      if (!c) return;
+      loadCustomerToReceipt(c.stb, true);
+      document.getElementById('qp-name').textContent = c.name || c.stb;
+      document.getElementById('qp-stb').textContent = c.stb;
+      document.getElementById('qp-area').textContent = c.area ? `📍 ${c.area}` : '';
+      const total = Number(c.total || (Number(c.paid || 0) + Number(c.balance || 0)) || 250);
+      document.getElementById('qp-total').value = total;
+      document.getElementById('qp-paid').value = Number(c.paid || 0) > 0 ? Number(c.paid || 0) : total;
+      document.getElementById('qp-date').value = c.date || getTodayISO();
+      const alertEl = document.getElementById('qp-alert-banner');
+      const flashEl = document.getElementById('last-month-pending-flash');
+      if (alertEl) {
+        if (flashEl && !flashEl.classList.contains('hidden') && flashEl.textContent.trim()) {
+          alertEl.textContent = flashEl.textContent.trim();
+          alertEl.classList.remove('hidden');
+        } else {
+          alertEl.classList.add('hidden');
+        }
+      }
+      syncQuickPaymentCalc();
+      document.getElementById('quick-payment-modal').classList.remove('hidden');
+      pushModalBackState();
+      setTimeout(() => {
+        const pInp = document.getElementById('qp-paid');
+        if (pInp) { pInp.focus(); pInp.select(); }
+      }, 80);
+    }
+
+    function closeQuickPaymentModal() {
+      document.getElementById('quick-payment-modal').classList.add('hidden');
+      popModalBackStateIfNoneOpen();
+    }
+
+    function setQuickModalPayAmt(amt) {
+      document.getElementById('qp-total').value = amt;
+      document.getElementById('qp-paid').value = amt;
+      syncQuickPaymentCalc();
+    }
+
+    function setQuickModalPayFull() {
+      const t = Number(document.getElementById('qp-total').value || 0);
+      document.getElementById('qp-paid').value = t;
+      syncQuickPaymentCalc();
+    }
+
+    function syncQuickPaymentCalc() {
+      const total = Number(document.getElementById('qp-total').value || 0);
+      const paid = Number(document.getElementById('qp-paid').value || 0);
+      document.getElementById('qp-balance').value = Math.max(0, total - paid);
+      const advEl = document.getElementById('qp-advance-badge');
+      if (advEl) {
+        const adv = Math.max(0, paid - total);
+        if (adv > 0) {
+          advEl.textContent = `💚 முன்பணம் (Advance): ₹${adv} (அடுத்த மாதம் கழியும்)`;
+          advEl.classList.remove('hidden');
+        } else {
+          advEl.classList.add('hidden');
+        }
+      }
+      syncQuickPaymentFieldsToMain();
+    }
+
+    function syncQuickPaymentFieldsToMain() {
+      document.getElementById('inp-total').value = document.getElementById('qp-total').value;
+      document.getElementById('inp-paid').value = document.getElementById('qp-paid').value;
+      document.getElementById('inp-date').value = document.getElementById('qp-date').value || getTodayISO();
+      document.getElementById('inp-balance').value = document.getElementById('qp-balance').value;
+      updateReceiptPreview();
+    }
+
+    function confirmQuickPaymentSave() {
+      syncQuickPaymentFieldsToMain();
+      const stb = document.getElementById('inp-stb').value.trim().toUpperCase();
+      const date = document.getElementById('inp-date').value || getTodayISO();
+      saveReceiptToRegister(() => {
+        document.getElementById('quick-payment-modal').classList.add('hidden');
+        openYearlyCardPopup(stb, date);
+      });
+    }
+
     function selectSearchedCustomer(stb) {
       const box = document.getElementById('receipt-search-results');
       box.classList.add('hidden');
       document.getElementById('receipt-customer-search').value = '';
-      loadCustomerToReceipt(stb);
-      showToast(`${stb} தேர்ந்தெடுக்கப்பட்டது!`);
+      openQuickPaymentModal(stb);
     }
 
     function searchCustomersForSticker(query) {
@@ -7316,7 +7472,7 @@
       showToast('🧹 Total Balance Reset முடிந்தது! அனைத்து Balance ₹0 ஆகிவிட்டது.');
     }
 
-    function loadCustomerToReceipt(stb) {
+    function loadCustomerToReceipt(stb, suppressPendingPopup = false) {
       const c = customers.find(x => x.stb === stb);
       if (!c) return;
       const total = Number(c.total || (Number(c.paid || 0) + Number(c.balance || 0)) || 250);
@@ -7359,7 +7515,7 @@
             ? `🚨 ${curMKey} பாக்கி: ₹${showBal || total} (+ ${prevMKey} Pending!)`
             : `🚨 ${curMKey} பாக்கி: ₹${balAmt} (பழைய பாக்கி)`;
           flashEl.classList.remove('hidden');
-          showPendingAlertPopup(c, curMKey, prevMKey, isTrueLastMonthDue, isPartialCarryover ? balAmt : (showBal || total));
+          if (!suppressPendingPopup) showPendingAlertPopup(c, curMKey, prevMKey, isTrueLastMonthDue, isPartialCarryover ? balAmt : (showBal || total));
         } else {
           flashEl.classList.add('hidden');
           flashEl.textContent = '';
@@ -9625,6 +9781,7 @@
 
     const ALL_MODAL_IDS = [
       'yearly-card-modal',
+      'quick-payment-modal',
       'activation-queue-modal',
       'camera-scan-modal',
       'total-balance-reset-modal',

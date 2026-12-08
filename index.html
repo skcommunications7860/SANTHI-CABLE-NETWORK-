@@ -1680,6 +1680,18 @@
             </div>
           </div>
 
+          <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 space-y-1.5 text-xs">
+            <div class="font-bold text-emerald-900">🔊 குரல் பெயர் Filter (பட்டப்பெயர் / ஊர் தவிர்க்க):</div>
+            <div class="flex flex-wrap gap-2">
+              <input id="voice-ignore-words" type="text" placeholder="எ.கா. karuvandu, colony, nagar, auto, shop"
+                class="flex-1 min-w-[200px] rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-xs" />
+              <button type="button" onclick="saveVoiceIgnoreWords()"
+                class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+                Save Filter
+              </button>
+            </div>
+          </div>
+
       </div>
     </section>
 
@@ -5367,7 +5379,38 @@
       } catch (e) {}
     }
 
-    function speakTamilPayment(paidAmt, balAmt, customText = '') {
+    const VOICE_IGNORE_KEY = 'santhi_voice_ignore_words_v1';
+    const DEFAULT_VOICE_IGNORE_WORDS = 'colony, nagar, street, st, road, rd, konur, patti, puram, palayam, thottam, kadu, kottai, auto, shop, store, tea, hotel, mill, tailor, saloon, house, veedu, box, tv, cable, new, old, karuvandu, காலனி, நகர், தெரு, ரோடு';
+
+    function getVoiceIgnoreWordsRaw() {
+      try {
+        const v = localStorage.getItem(VOICE_IGNORE_KEY);
+        return v !== null ? v : DEFAULT_VOICE_IGNORE_WORDS;
+      } catch (e) { return DEFAULT_VOICE_IGNORE_WORDS; }
+    }
+
+    function getVoiceIgnoreWordSet(custName = '') {
+      const words = getVoiceIgnoreWordsRaw().split(/[,\n]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      const set = new Set(words);
+      // Also ignore customer's own area words if present
+      const c = customers.find(x => String(x.name || '').trim().toLowerCase() === String(custName || '').trim().toLowerCase());
+      if (c && c.area) {
+        String(c.area).split(/\s+/).forEach(a => {
+          const norm = a.trim().toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]/g, '');
+          if (norm.length >= 2) set.add(norm);
+        });
+      }
+      return set;
+    }
+
+    function saveVoiceIgnoreWords() {
+      const inp = document.getElementById('voice-ignore-words');
+      if (!inp) return;
+      try { localStorage.setItem(VOICE_IGNORE_KEY, inp.value.trim()); } catch (e) {}
+      showToast('🔊 குரல் பட்டப்பெயர் Filter சேமிக்கப்பட்டது ✓');
+    }
+
+    function speakTamilPayment(paidAmt, balAmt, customText = '', custName = '') {
       if (!isTamilVoiceEnabled() || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
@@ -5375,12 +5418,31 @@
         if (!text) {
           const p = Number(paidAmt || 0);
           const b = Number(balAmt || 0);
+          const rawN = String(custName || '').trim();
+          let cleanN = '';
+          if (rawN && !isDefaultPlaceholderName(rawN)) {
+            let base = rawN
+              .replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g, ' ')
+              .replace(/\s*(?:[-–—|/]|\b(?:S\/O|W\/O|D\/O|C\/O)\b).*$/i, '')
+              .replace(/,\s*.*$/, '')
+              .replace(/[_]+/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            const ignoreSet = getVoiceIgnoreWordSet(rawN);
+            const parts = base.split(/\s+/).filter(Boolean);
+            const filtered = parts.filter(w => {
+              const norm = w.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]/g, '');
+              return norm && !ignoreSet.has(norm);
+            });
+            cleanN = (filtered.length > 0 ? filtered : parts).join(' ').trim();
+          }
+          const who = cleanN ? `${cleanN}, தங்களிடமிருந்து` : 'தங்களிடமிருந்து';
           if (p > 0 && b === 0) {
-            text = `இந்த மாதம் உங்களிடமிருந்து பெறப்பட்ட தொகை ${p} ரூபாய். பாக்கி இல்லை. நன்றி!`;
+            text = `${who} இந்த மாதம் பெறப்பட்ட தொகை ${p} ரூபாய். பாக்கி இல்லை. நன்றி!`;
           } else if (p > 0 && b > 0) {
-            text = `இந்த மாதம் உங்களிடமிருந்து பெறப்பட்ட தொகை ${p} ரூபாய். மீதி பாக்கி ${b} ரூபாய். நன்றி!`;
+            text = `${who} இந்த மாதம் பெறப்பட்ட தொகை ${p} ரூபாய். மீதி பாக்கி ${b} ரூபாய். நன்றி!`;
           } else {
-            text = `இந்த மாதம் மீதி பாக்கி ${b} ரூபாய்.`;
+            text = `${cleanN ? cleanN + ', ' : ''}இந்த மாதம் மீதி பாக்கி ${b} ரூபாய்.`;
           }
         }
         const utter = new SpeechSynthesisUtterance(text);
@@ -5899,7 +5961,7 @@
       const doSave = () => {
         upsertCustomerRecord({ stb, name, date, total, paid, balance, plan });
         showToast(`${name} (${stb}) அட்டவணையில் சேமிக்கப்பட்டது!`);
-        speakTamilPayment(paid, balance);
+        speakTamilPayment(paid, balance, '', name);
         if (typeof afterSave === 'function') {
           afterSave();
         } else {
@@ -6680,12 +6742,12 @@
         requirePaidPin(`${nameVal} (${stbVal}) — Paid: ₹${paidVal}`, () => {
           const rec = saveModalRecord();
           showToast(`${rec.name} (${rec.stb}) விவரம் சேமிக்கப்பட்டது! (பாக்கி: ₹${rec.balance})`);
-          speakTamilPayment(rec.paid, rec.balance);
+          speakTamilPayment(rec.paid, rec.balance, '', rec.name);
         });
       } else {
         const rec = saveModalRecord();
         showToast(`${rec.name} (${rec.stb}) விவரம் சேமிக்கப்பட்டது! (பாக்கி: ₹${rec.balance})`);
-          speakTamilPayment(rec.paid, rec.balance);
+          speakTamilPayment(rec.paid, rec.balance, '', rec.name);
       }
     }
 
@@ -8041,6 +8103,8 @@
       if (document.getElementById('fb-date')) { document.getElementById('fb-date').value = getTodayISO(); autoSetFiberExpiryDate(); }
       renderFiberTable();
       const drd = document.getElementById('daily-report-date'); if (drd) { drd.value = getTodayISO(); updateDailySummaryBadge(); }
+      const vIgInp = document.getElementById('voice-ignore-words');
+      if (vIgInp) vIgInp.value = getVoiceIgnoreWordsRaw();
       const cUrl = getCloudUrl();
       const cInp = document.getElementById('cloud-sync-url');
       if (cUrl && cInp) {

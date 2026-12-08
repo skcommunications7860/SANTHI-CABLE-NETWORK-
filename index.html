@@ -1960,6 +1960,16 @@
               class="flt-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer">அனைத்தும்</button>
             <button type="button" onclick="setFilter('paid')" id="flt-paid"
               class="flt-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Paid (தேதி வாரியாக)</button>
+            <button type="button" onclick="setPaidAmountFilter(200)" id="flt-paid-200"
+              class="amt-flt-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 cursor-pointer">₹200 Paid</button>
+            <button type="button" onclick="setPaidAmountFilter(230)" id="flt-paid-230"
+              class="amt-flt-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 cursor-pointer">₹230 Paid</button>
+            <button type="button" onclick="setPaidAmountFilter(250)" id="flt-paid-250"
+              class="amt-flt-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 cursor-pointer">₹250 Paid</button>
+            <button type="button" onclick="setPaidAmountFilter(300)" id="flt-paid-300"
+              class="amt-flt-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 cursor-pointer">₹300 Paid</button>
+            <input id="paid-custom-amount" type="number" min="1" placeholder="வேறு ₹" oninput="setPaidAmountFilter(this.value ? Number(this.value) : null, true)"
+              class="w-20 rounded-lg border border-emerald-300 bg-white px-2 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             <button type="button" onclick="setFilter('pending')" id="flt-pending"
               class="flt-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Pending (Network Wise)</button>
             <button type="button" onclick="setFilter('overdue')" id="flt-overdue"
@@ -1972,6 +1982,10 @@
               class="hidden rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900">
               <option value="ALL">அனைத்து தேதிகளும்</option>
             </select>
+          </div>
+          <div id="paid-amount-summary-banner" class="hidden w-full px-3 py-2 rounded-lg bg-emerald-100 border border-emerald-300 text-xs font-bold text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+            <span id="paid-amount-summary-text"></span>
+            <button type="button" onclick="clearPaidAmountFilter()" class="px-2 py-0.5 rounded bg-emerald-800 text-white text-[11px] font-bold cursor-pointer">✕ Filter நீக்கு</button>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -2949,6 +2963,7 @@
   <script>
     const STORAGE_KEY = 'sk_comm_cable_register_v8';
     let currentFilter = 'all';
+    let currentPaidAmountFilter = null;
     let currentNetwork = 'ALL';
     let pickerTargetMode = 'receipt';
 
@@ -7073,8 +7088,66 @@
       }
     }
 
-    function setFilter(flt) {
+    function updatePaidAmountFilterUI() {
+      [200, 230, 250, 300].forEach(amt => {
+        const btn = document.getElementById(`flt-paid-${amt}`);
+        if (!btn) return;
+        if (currentPaidAmountFilter === amt) {
+          btn.className = 'amt-flt-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white border border-emerald-700 shadow-sm cursor-pointer';
+        } else {
+          btn.className = 'amt-flt-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 cursor-pointer';
+        }
+      });
+    }
+
+    function setPaidAmountFilter(amt, fromInput = false) {
+      if (!fromInput && currentPaidAmountFilter === amt) {
+        clearPaidAmountFilter();
+        return;
+      }
+      currentPaidAmountFilter = (amt && Number(amt) > 0) ? Number(amt) : null;
+      if (!fromInput) {
+        const inp = document.getElementById('paid-custom-amount');
+        if (inp) inp.value = '';
+      }
+      if (currentPaidAmountFilter !== null) {
+        currentFilter = 'paid';
+        ['all', 'paid', 'pending', 'overdue', 'disconnected', 'prev_paid_due'].forEach(f => {
+          const btn = document.getElementById(`flt-${f}`);
+          if (!btn) return;
+          if (f === 'paid') {
+            btn.className = 'flt-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer';
+          } else {
+            btn.className = 'flt-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+          }
+        });
+        const dateSel = document.getElementById('paid-date-filter');
+        if (dateSel) dateSel.classList.remove('hidden');
+      }
+      updatePaidAmountFilterUI();
+      renderRegisterTable();
+    }
+
+    function clearPaidAmountFilter() {
+      currentPaidAmountFilter = null;
+      const inp = document.getElementById('paid-custom-amount');
+      if (inp) inp.value = '';
+      const banner = document.getElementById('paid-amount-summary-banner');
+      if (banner) banner.classList.add('hidden');
+      updatePaidAmountFilterUI();
+      renderRegisterTable();
+    }
+
+    function setFilter(flt, keepAmountFilter = false) {
       currentFilter = flt;
+      if (!keepAmountFilter) {
+        currentPaidAmountFilter = null;
+        const inp = document.getElementById('paid-custom-amount');
+        if (inp) inp.value = '';
+        const banner = document.getElementById('paid-amount-summary-banner');
+        if (banner) banner.classList.add('hidden');
+        updatePaidAmountFilterUI();
+      }
       ['all', 'paid', 'pending', 'overdue', 'disconnected', 'prev_paid_due'].forEach(f => {
         const btn = document.getElementById(`flt-${f}`);
         if (f === flt) {
@@ -7378,13 +7451,16 @@
       }
 
       const selectedDate = (dateSel && currentFilter === 'paid') ? dateSel.value : 'ALL';
+      const regArea = document.getElementById('reg-area-filter')?.value || 'ALL';
 
       const filtered = netList.filter(c => {
         const hasPaid = Number(c.paid || 0) > 0;
         const isPending = !hasPaid || Number(c.balance || 0) > 0;
+        if (regArea !== 'ALL' && (c.area || '').trim() !== regArea) return false;
         if (currentFilter === 'paid') {
           if (!hasPaid) return false;
           if (selectedDate !== 'ALL' && c.date !== selectedDate) return false;
+          if (currentPaidAmountFilter !== null && Number(c.paid || 0) !== currentPaidAmountFilter) return false;
         }
         if (currentFilter === 'pending' && (c.status === 'Disconnected' || (hasPaid && Number(c.balance || 0) === 0))) return false;
         if (currentFilter === 'overdue' && !isCustomerOverdue(c)) return false;
@@ -7398,9 +7474,21 @@
           const paidThisMonth = hasPaid && Number(c.balance || 0) === 0;
           if (!paidLastMonth || paidThisMonth) return false;
         }
-        if (q && !c.name.toLowerCase().includes(q) && !c.stb.toLowerCase().includes(q) && !(c.address || '').toLowerCase().includes(q)) return false;
+        if (q && !c.name.toLowerCase().includes(q) && !c.stb.toLowerCase().includes(q) && !(c.address || '').toLowerCase().includes(q) && !(c.area || '').toLowerCase().includes(q)) return false;
         return true;
       }).sort((a, b) => compareCustomerNames(a, b));
+
+      const amtBanner = document.getElementById('paid-amount-summary-banner');
+      const amtBannerTxt = document.getElementById('paid-amount-summary-text');
+      if (amtBanner && amtBannerTxt) {
+        if (currentFilter === 'paid' && currentPaidAmountFilter !== null) {
+          const sumFiltered = filtered.reduce((acc, x) => acc + Number(x.paid || 0), 0);
+          amtBanner.classList.remove('hidden');
+          amtBannerTxt.textContent = `💰 ₹${currentPaidAmountFilter} மட்டும் கட்டியவர்கள்: ${filtered.length} பாக்ஸ் | மொத்த வசூல்: ₹${sumFiltered}`;
+        } else {
+          amtBanner.classList.add('hidden');
+        }
+      }
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-500">தகவல்கள் எதுவும் இல்லை.</td></tr>`;
@@ -7614,31 +7702,32 @@
       badge.textContent = `${targetDate} வசூல்: ${list.length} பில் (₹${sum})`;
     }
 
-    function drawTableToPNGAndDownload(title, subtitle, headers, rows, colWidths, filename) {
+    function renderTableCanvasPage(title, subtitle, headers, rows, colWidths, scale = 2) {
       const padX = 24;
       const rowH = 38;
       const headH = 44;
       const topH = 95;
       const totalW = colWidths.reduce((a, b) => a + b, 0) + padX * 2;
-      const totalH = topH + headH + rows.length * rowH + 36;
+      const totalH = topH + headH + rows.length * rowH + 28;
 
       const canvas = document.createElement('canvas');
-      canvas.width = totalW;
-      canvas.height = totalH;
+      canvas.width = Math.round(totalW * scale);
+      canvas.height = Math.round(totalH * scale);
       const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
 
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, totalW, totalH);
 
       // Header Banner
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, totalW, 74);
+      ctx.fillRect(0, 0, totalW, 76);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 24px Arial, sans-serif';
+      ctx.font = 'bold 21px "Noto Sans Tamil", "Inter", Arial, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(title, padX, 34);
-      ctx.font = '15px Arial, sans-serif';
-      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 13.5px "Noto Sans Tamil", "Inter", Arial, sans-serif';
+      ctx.fillStyle = '#e2e8f0';
       ctx.fillText(subtitle, padX, 58);
 
       // Table Header
@@ -7646,7 +7735,7 @@
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(padX, y, totalW - padX * 2, headH);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 15px Arial, sans-serif';
+      ctx.font = 'bold 14px "Noto Sans Tamil", "Inter", Arial, sans-serif';
       let x = padX;
       headers.forEach((h, i) => {
         ctx.textAlign = 'left';
@@ -7657,25 +7746,63 @@
 
       // Table Rows
       rows.forEach((r, rIdx) => {
-        const isTotal = r[0] === '' && String(r[1]).toUpperCase().includes('TOTAL');
+        const isTotal = r[0] === '' && (String(r[1]).toUpperCase().includes('TOTAL') || String(r[1]).includes('மொத்தம்'));
         ctx.fillStyle = isTotal ? '#dcfce7' : (rIdx % 2 === 0 ? '#f8fafc' : '#ffffff');
         ctx.fillRect(padX, y, totalW - padX * 2, rowH);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = isTotal ? '#16a34a' : '#cbd5e1';
+        ctx.lineWidth = isTotal ? 1.5 : 1;
         ctx.strokeRect(padX, y, totalW - padX * 2, rowH);
 
         ctx.fillStyle = isTotal ? '#065f46' : '#0f172a';
-        ctx.font = isTotal ? 'bold 15px Arial, sans-serif' : '14px Arial, sans-serif';
+        ctx.font = isTotal ? 'bold 14.5px "Noto Sans Tamil", "Inter", Arial, sans-serif' : '600 13.5px "Noto Sans Tamil", "Inter", Arial, sans-serif';
         let cx = padX;
         r.forEach((cell, cIdx) => {
           ctx.textAlign = 'left';
-          ctx.fillText(String(cell), cx + 8, y + 24);
+          const maxW = colWidths[cIdx] - 12;
+          let txt = String(cell);
+          while (txt.length > 3 && ctx.measureText(txt).width > maxW) {
+            txt = txt.slice(0, -1);
+          }
+          ctx.fillText(txt, cx + 8, y + 24);
           cx += colWidths[cIdx];
         });
         y += rowH;
       });
 
+      return canvas;
+    }
+
+    function drawTableToPNGAndDownload(title, subtitle, headers, rows, colWidths, filename) {
+      const canvas = renderTableCanvasPage(title, subtitle, headers, rows, colWidths, 2);
       triggerCanvasDownload(canvas, filename);
+    }
+
+    function generateTamilTablePDF(title, subtitle, headers, rows, colWidths, filename, orientation = 'portrait', rowsPerPage = 28) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF லைப்ரரி லோட் ஆகவில்லை!', 'error');
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 16;
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+      for (let p = 0; p < totalPages; p++) {
+        if (p > 0) doc.addPage();
+        const chunk = rows.slice(p * rowsPerPage, (p + 1) * rowsPerPage);
+        const pageSub = totalPages > 1 ? `${subtitle}   |   Page ${p + 1}/${totalPages}` : subtitle;
+        const canvas = renderTableCanvasPage(title, pageSub, headers, chunk, colWidths, 2);
+        const imgData = canvas.toDataURL('image/jpeg', 0.94);
+        const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+        const drawW = canvas.width * ratio;
+        const drawH = canvas.height * ratio;
+        doc.addImage(imgData, 'JPEG', margin, margin, drawW, drawH);
+      }
+      doc.save(filename);
     }
 
     function getDailyRows() {
@@ -7836,27 +7963,17 @@
         showToast(`${targetDate} தேதியில் கலெக்ஷன் எதுவும் இல்லை!`, 'error');
         return;
       }
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        showToast('PDF லைப்ரரி லோட் ஆகவில்லை!', 'error');
-        return;
-      }
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-      doc.setFontSize(15);
-      doc.text('SANTHI CABLE NETWORK - Daily Collection Report', 40, 40);
-      doc.setFontSize(10);
-      doc.text(`Date: ${targetDate}   |   Network: ${currentNetwork}   |   Total Bills: ${list.length}   |   Total: Rs. ${totalPaid}`, 40, 58);
-
-      const body = [...rows, ['', 'TOTAL', `${list.length} Bills`, '', targetDate, `Rs. ${totalPaid}`, '']];
-      doc.autoTable({
-        startY: 72,
-        head: [['S.No', 'Customer Name', 'STB Number', 'Network', 'Date', 'Paid', 'Balance']],
-        body,
-        theme: 'grid',
-        styles: { fontSize: 9, cellPadding: 5 },
-        headStyles: { fillColor: [15, 23, 42] }
-      });
-      doc.save(`SANTHI_Daily_Collection_${currentNetwork}_${targetDate}.pdf`);
+      const fullRows = [...rows, ['', 'TOTAL (மொத்தம்)', `${list.length} பில்`, '', targetDate, `₹${totalPaid}`, '']];
+      generateTamilTablePDF(
+        'சாந்தி கேபிள் நெட்வொர்க் - தினசரி வசூல் (Daily Collection)',
+        `தேதி: ${targetDate} | Network: ${currentNetwork} | மொத்த பில்: ${list.length} | மொத்த வசூல்: ₹${totalPaid}`,
+        ['#', 'வாடிக்கையாளர் பெயர்', 'STB நம்பர்', 'Net', 'தேதி', 'கட்டியது', 'பாக்கி'],
+        fullRows,
+        [45, 225, 175, 85, 105, 95, 90],
+        `SANTHI_Daily_Collection_${currentNetwork}_${targetDate}.pdf`,
+        'portrait',
+        26
+      );
       showToast(`${targetDate} தினசரி கலெக்ஷன் PDF டவுன்லோட் ஆனது!`);
     }
 
@@ -7901,26 +8018,16 @@
         showToast('பட்டியலில் வாடிக்கையாளர்கள் இல்லை!', 'error');
         return;
       }
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        showToast('PDF லைப்ரரி லோட் ஆகவில்லை!', 'error');
-        return;
-      }
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-      doc.setFontSize(14);
-      doc.text(`SANTHI CABLE NETWORK - Full Customer List (Jan to Dec) [${currentNetwork}]`, 30, 36);
-      doc.setFontSize(9);
-      doc.text(`Date: ${getTodayISO()}   |   Total Boxes: ${list.length}   |   Ph: 8148150033 / 9965896861`, 30, 52);
-
-      doc.autoTable({
-        startY: 64,
-        head: [['Name', 'STB Number', ...MONTH_KEYS]],
-        body: rows,
-        theme: 'grid',
-        styles: { fontSize: 7.5, cellPadding: 3 },
-        headStyles: { fillColor: [15, 23, 42] }
-      });
-      doc.save(`SANTHI_${currentNetwork}_Full_Jan_to_Dec_${getTodayISO()}.pdf`);
+      generateTamilTablePDF(
+        `சாந்தி கேபிள் நெட்வொர்க் - Jan to Dec (${currentNetwork})`,
+        `தேதி: ${getTodayISO()} | மொத்த பாக்ஸ்கள்: ${list.length} | Ph: 8148150033 / 9965896861`,
+        ['வாடிக்கையாளர் பெயர்', 'STB நம்பர்', ...MONTH_KEYS],
+        rows,
+        [200, 175, 55, 55, 55, 55, 55, 55, 55, 55, 55, 55, 55, 55],
+        `SANTHI_${currentNetwork}_Full_Jan_to_Dec_${getTodayISO()}.pdf`,
+        'landscape',
+        20
+      );
       showToast(`முழு Jan–Dec PDF (${list.length} பாக்ஸ்கள்) டவுன்லோட் ஆனது!`);
     }
 
@@ -7950,72 +8057,121 @@
     }
 
     function getFilteredRows(mode) {
+      const dateSel = document.getElementById('paid-date-filter');
+      const selectedDate = (dateSel && mode === 'paid') ? dateSel.value : 'ALL';
+      const regArea = document.getElementById('reg-area-filter')?.value || 'ALL';
+      const q = (document.getElementById('search-table')?.value || '').trim().toLowerCase();
+
       const list = getNetworkCustomers().filter(c => {
         const hasPaid = Number(c.paid || 0) > 0;
         const isPending = !hasPaid || Number(c.balance || 0) > 0;
-        if (mode === 'paid') return hasPaid;
-        if (mode === 'pending') return isPending;
+        if (regArea !== 'ALL' && (c.area || '').trim() !== regArea) return false;
+        if (mode === 'paid') {
+          if (!hasPaid) return false;
+          if (selectedDate !== 'ALL' && c.date !== selectedDate) return false;
+          if (currentPaidAmountFilter !== null && Number(c.paid || 0) !== currentPaidAmountFilter) return false;
+        } else if (mode === 'pending') {
+          if (c.status === 'Disconnected' || !isPending) return false;
+        } else if (mode === 'overdue') {
+          if (!isCustomerOverdue(c)) return false;
+        } else if (mode === 'disconnected') {
+          if (c.status !== 'Disconnected') return false;
+        } else if (mode === 'prev_paid_due') {
+          if (c.status === 'Disconnected') return false;
+          const prevMIdx = (new Date().getMonth() + 11) % 12;
+          const prevMKey = MONTH_KEYS[prevMIdx];
+          const paidLastMonth = Number((c.months && c.months[prevMKey]) || 0) > 0;
+          const paidThisMonth = hasPaid && Number(c.balance || 0) === 0;
+          if (!paidLastMonth || paidThisMonth) return false;
+        } else {
+          if (c.status === 'Disconnected') return false;
+        }
+        if (q && !c.name.toLowerCase().includes(q) && !c.stb.toLowerCase().includes(q) && !(c.address || '').toLowerCase().includes(q) && !(c.area || '').toLowerCase().includes(q)) return false;
         return true;
+      }).sort((a, b) => compareCustomerNames(a, b));
+
+      let totalPaidSum = 0;
+      let totalBalanceSum = 0;
+      const rows = list.map((c, idx) => {
+        const pVal = Number(c.paid || 0);
+        const bVal = Number(c.balance || 0);
+        totalPaidSum += pVal;
+        totalBalanceSum += bVal;
+        return [
+          idx + 1,
+          c.name,
+          c.stb,
+          c.network || 'Akshaya',
+          c.date || '-',
+          `₹${pVal}`,
+          `₹${bVal}`,
+          (pVal > 0 && bVal === 0) ? 'Paid' : (c.status === 'Disconnected' ? 'Disc' : 'Pending')
+        ];
       });
-      const rows = list.map((c, idx) => [
-        idx + 1,
-        c.name,
-        c.stb,
-        c.network || 'Akshaya',
-        c.date || '-',
-        `Rs. ${Number(c.paid || 0)}`,
-        `Rs. ${Number(c.balance || 0)}`,
-        (Number(c.paid || 0) > 0 && Number(c.balance || 0) === 0) ? 'Paid' : 'Pending'
-      ]);
-      return { list, rows };
+
+      let label = mode.toUpperCase();
+      if (mode === 'paid' && currentPaidAmountFilter !== null) {
+        label = `₹${currentPaidAmountFilter} PAID`;
+      } else if (mode === 'paid') {
+        label = selectedDate !== 'ALL' ? `PAID (${selectedDate})` : 'PAID';
+      } else if (mode === 'pending') {
+        label = 'PENDING';
+      }
+
+      return { list, rows, totalPaidSum, totalBalanceSum, label };
     }
 
     function downloadFilteredPDF(mode = 'all') {
-      const { list, rows } = getFilteredRows(mode);
+      const { list, rows, totalPaidSum, totalBalanceSum, label } = getFilteredRows(mode);
       if (list.length === 0) {
         showToast('பட்டியலில் தகவல்கள் இல்லை!', 'error');
         return;
       }
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-      doc.setFontSize(14);
-      doc.text(`SANTHI CABLE NETWORK - ${mode.toUpperCase()} List (${currentNetwork})`, 40, 38);
-      doc.setFontSize(9);
-      doc.text(`Date: ${getTodayISO()}   |   Count: ${list.length}   |   Ph: 8148150033 / 9965896861`, 40, 54);
-      doc.autoTable({
-        startY: 66,
-        head: [['S.No', 'Name', 'STB Number', 'Network', 'Date', 'Paid', 'Balance', 'Status']],
-        body: rows,
-        theme: 'grid',
-        styles: { fontSize: 8.5, cellPadding: 4 },
-        headStyles: { fillColor: [15, 23, 42] }
-      });
-      doc.save(`SANTHI_${currentNetwork}_${mode}_List_${getTodayISO()}.pdf`);
-      showToast(`${mode.toUpperCase()} PDF டவுன்லோட் ஆனது!`);
+      const rowsWithTotal = [
+        ...rows,
+        ['', `TOTAL (${list.length} பாக்ஸ்)`, '', '', '', `₹${totalPaidSum}`, `₹${totalBalanceSum}`, '']
+      ];
+      const fileTag = (mode === 'paid' && currentPaidAmountFilter !== null) ? `Paid_${currentPaidAmountFilter}` : mode;
+      generateTamilTablePDF(
+        `சாந்தி கேபிள் நெட்வொர்க் - ${label} (${currentNetwork})`,
+        `தேதி: ${getTodayISO()} | எண்ணிக்கை: ${list.length} | மொத்த வசூல்: ₹${totalPaidSum} | பாக்கி: ₹${totalBalanceSum}`,
+        ['#', 'வாடிக்கையாளர் பெயர்', 'STB நம்பர்', 'Net', 'தேதி', 'கட்டியது', 'பாக்கி', 'நிலை'],
+        rowsWithTotal,
+        [42, 215, 165, 80, 100, 85, 85, 75],
+        `SANTHI_${currentNetwork}_${fileTag}_List_${getTodayISO()}.pdf`,
+        'portrait',
+        26
+      );
+      showToast(`${label} PDF (மொத்தம்: ₹${totalPaidSum}) டவுன்லோட் ஆனது!`);
     }
 
     function downloadFilteredImage(mode = 'all') {
-      const { list, rows } = getFilteredRows(mode);
+      const { list, rows, totalPaidSum, totalBalanceSum, label } = getFilteredRows(mode);
       if (list.length === 0) {
         showToast('பட்டியலில் தகவல்கள் இல்லை!', 'error');
         return;
       }
+      const rowsWithTotal = [
+        ...rows,
+        ['', `TOTAL (${list.length} பாக்ஸ்)`, '', '', '', `₹${totalPaidSum}`, `₹${totalBalanceSum}`, '']
+      ];
+      const fileTag = (mode === 'paid' && currentPaidAmountFilter !== null) ? `Paid_${currentPaidAmountFilter}` : mode;
       const chunkSize = 35;
-      for (let i = 0; i < rows.length; i += chunkSize) {
-        const chunk = rows.slice(i, i + chunkSize);
+      for (let i = 0; i < rowsWithTotal.length; i += chunkSize) {
+        const chunk = rowsWithTotal.slice(i, i + chunkSize);
         const partNum = Math.floor(i / chunkSize) + 1;
         setTimeout(() => {
           drawTableToPNGAndDownload(
-            `SANTHI CABLE NETWORK - ${mode.toUpperCase()} List (${currentNetwork})`,
-            `Part ${partNum} | Rows ${i + 1}-${i + chunk.length} of ${rows.length} | Date: ${getTodayISO()}`,
-            ['#', 'Name', 'STB Number', 'Net', 'Date', 'Paid', 'Bal', 'Status'],
+            `சாந்தி கேபிள் நெட்வொர்க் - ${label} (${currentNetwork})`,
+            `Part ${partNum} | மொத்த வசூல்: ₹${totalPaidSum} | பாக்கி: ₹${totalBalanceSum} | தேதி: ${getTodayISO()}`,
+            ['#', 'வாடிக்கையாளர் பெயர்', 'STB நம்பர்', 'Net', 'தேதி', 'கட்டியது', 'பாக்கி', 'நிலை'],
             chunk,
-            [45, 185, 170, 85, 105, 85, 85, 85],
-            `SANTHI_${currentNetwork}_${mode}_Part${partNum}_${getTodayISO()}.png`
+            [42, 215, 165, 80, 100, 85, 85, 75],
+            `SANTHI_${currentNetwork}_${fileTag}_Part${partNum}_${getTodayISO()}.png`
           );
         }, (partNum - 1) * 350);
       }
-      showToast(`${mode.toUpperCase()} Image டவுன்லோட் ஆகிறது!`);
+      showToast(`${label} Image (மொத்தம்: ₹${totalPaidSum}) டவுன்லோட் ஆகிறது!`);
     }
 
     function downloadBackupJSON() {
